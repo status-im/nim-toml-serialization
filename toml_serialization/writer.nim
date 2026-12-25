@@ -5,6 +5,8 @@
 #   * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
+## Streaming TOML writer and the `writeValue` hooks used to encode Nim values.
+
 {.push raises: [], gcsafe.}
 
 import
@@ -21,15 +23,17 @@ export
 
 type
   TomlWriter*[Flavor = Toml] = object
+    ## Writes TOML text to an `OutputStream`, applying flavor defaults and flags.
     stream*: OutputStream
     level: int
     flags: TomlFlags
-    hasPrettyOutput*: bool
+    hasPrettyOutput*: bool ## Whether arrays and inline tables are indented across lines.
     state: CodecState
 
 proc init*(T: type TomlWriter,
            stream: OutputStream,
            flags: TomlFlags = {}): T =
+  ## Creates a writer for `stream`, adding `flags` to the flavor's default flags.
   mixin flavorRuntimeFlags
 
   type
@@ -50,6 +54,7 @@ template indent =
     append ' '
 
 proc writeIterable*(w: var TomlWriter, collection: auto) {.raises: [IOError].} =
+  ## Writes any iterable collection as a TOML array.
   mixin writeValue
 
   append '['
@@ -78,9 +83,11 @@ proc writeIterable*(w: var TomlWriter, collection: auto) {.raises: [IOError].} =
   append ']'
 
 template writeArray*[T](w: var TomlWriter, elements: openArray[T]) =
+  ## Writes `elements` as a TOML array.
   writeIterable(w, elements)
 
 proc writeValue*(w: var TomlWriter, time: TomlTime) {.raises: [IOError].} =
+  ## Writes `time` in TOML time format.
   append(time.hour, 2)
   append ':'
   append(time.minute, 2)
@@ -95,6 +102,7 @@ proc writeValue*(w: var TomlWriter, time: TomlTime) {.raises: [IOError].} =
     w.stream.writeText time.subsecond
 
 proc writeValue*(w: var TomlWriter, date: TomlDate) {.raises: [IOError].} =
+  ## Writes `date` in TOML date format.
   append(date.year, 4)
   append '-'
   append(date.month, 2)
@@ -102,6 +110,7 @@ proc writeValue*(w: var TomlWriter, date: TomlDate) {.raises: [IOError].} =
   append(date.day, 2)
 
 proc writeValue*(w: var TomlWriter, x: TomlDateTime) {.raises: [IOError].} =
+  ## Writes the present date, time, and zone components of `x`.
   if x.date.isSome:
     let date = x.date.get()
     writeValue(w, date)
@@ -129,6 +138,7 @@ proc writeValue*(w: var TomlWriter, x: TomlDateTime) {.raises: [IOError].} =
     append(zone.minuteShift, 2)
 
 proc writeValue*(w: var TomlWriter, s: string) {.raises: [IOError].} =
+  ## Writes `s` as a quoted TOML string, escaping control and non-ASCII characters.
   const
     lowEscape = {'\0'..'\31'} - {'\b', '\e', '\f', '\n', '\r', '\t'}
     highEscape = {'\127'..'\255'}
@@ -328,6 +338,8 @@ proc writeFieldName(w: var TomlWriter, s: string) {.raises: [IOError].} =
   append " = "
 
 template writeArrayOfTable*[T](w: var TomlWriter, fieldName: string, list: openArray[T]) =
+  ## Writes `list` as an array of tables under `fieldName`, one `[[fieldName]]`
+  ## section per element.
   mixin writeValue
 
   w.state = InsideRecord
@@ -347,6 +359,8 @@ template shouldWriteField*[FieldType](_: type Toml, field: FieldType): bool =
   true
 
 proc writeRecordValue*[T](w: var TomlWriter, value: T) {.raises: [IOError].} =
+  ## Writes an object or tuple as a TOML table, or as an inline table when a
+  ## value is expected.
   let prevState = w.state
   var firstField = true
   type RecordType = type value
@@ -456,6 +470,9 @@ template checkAutoSerialization(Flavor: type, TypeClass: distinct type, value: t
     body
 
 proc writeValue*(w: var TomlWriter, value: auto) {.raises: [IOError].} =
+  ## Writes one Nim value as TOML, dispatching on its type. Override this hook
+  ## for custom types; use `encode` to write whole documents. A `TomlValueRef`
+  ## is written as full-spec TOML, including dotted keys and arrays of tables.
   mixin enumInstanceSerializedFields, writeValue, writeFieldIMPL, shouldWriteField
 
   type
