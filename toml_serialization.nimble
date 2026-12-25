@@ -1,3 +1,4 @@
+import os, strutils
 mode = ScriptMode.Verbose
 
 packageName   = "toml_serialization"
@@ -5,7 +6,7 @@ version       = "0.3.0"
 author        = "Status Research & Development GmbH"
 description   = "Flexible TOML serialization [not] relying on run-time type information"
 license       = "Apache License 2.0"
-skipDirs      = @["tests", "assets"]
+skipDirs      = @["tests", "assets", "docs", "examples", "htmldocs"]
 
 requires "nim >= 2.2.14",
          "faststreams >= 0.5.0",
@@ -33,6 +34,44 @@ proc run(args, path: string) =
 task test, "Run all tests":
   for threads in ["--threads:off", "--threads:on"]:
     run threads & " -d:release ", "tests/test_all"
+
+task examples, "Compile the book examples":
+  for path in listFiles(thisDir() / "examples"):
+    if path.endsWith(".nim"):
+      exec nimc & " " & lang & cfg & " " & flags &
+        " --outdir:build/examples " & quoteShell(path)
+
+task apidocs, "Generate the API docs":
+  exec nimc & " doc --outdir:htmldocs/api --project toml_serialization.nim"
+  exec nimc & " doc --index:on --outdir:htmldocs/api/toml_serialization toml_serialization/value_ops.nim"
+  exec nimc & " doc --index:on --outdir:htmldocs/api/toml_serialization/std toml_serialization/std/net.nim"
+  exec nimc & " doc --index:on --outdir:htmldocs/api/toml_serialization/std toml_serialization/std/uri.nim"
+
+task bookIndex, "Generate the book index":
+  exec nimc & " book --index:only docs"
+
+task book, "Generate the book":
+  exec nimc & " book docs"
+  # Nim book leaves generated API sidebar targets relative to the book root.
+  proc fixApiLinks(dir: string) =
+    for path in listFiles(dir):
+      if path.endsWith(".html"):
+        let apiPath = relativePath("htmldocs/api", parentDir(path)).replace('\\', '/')
+        writeFile(path, readFile(path).replace("href=\"api/", "href=\"" & apiPath & "/"))
+    for child in listDirs(dir):
+      if child != "htmldocs" / "api":
+        fixApiLinks(child)
+  fixApiLinks("htmldocs")
+  cpFile("htmldocs/intro.html", "htmldocs/index.html")
+  cpFile("LICENSE-APACHEv2", "htmldocs/LICENSE-APACHEv2")
+  cpFile("LICENSE-MIT", "htmldocs/LICENSE-MIT")
+
+task docs, "Generate the documentation":
+  if dirExists("htmldocs"):
+    rmDir "htmldocs"
+  exec "nimble apidocs"
+  exec "nimble bookIndex"
+  exec "nimble book"
 
 task test_asan, "Run all tests with ASAN":
   if platform != "x86":
