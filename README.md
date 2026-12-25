@@ -88,13 +88,13 @@ TOML spec and pass these test suites:
   Enabled by default in TOML v1.1.0
 
 ## Nonstandard features
-- TOML key comparison according to the spec is case sensitive and this is the default mode
+- TOML key matching according to the spec is case sensitive and this is the default mode
   for both encoder/decoder. But nim-toml-serialization also supports:
 
-  - Case insensitive key comparison.
-  - Nim ident sensitivity key comparison mode (only the first char is case sensitive).
+  - Case insensitive key matching.
+  - Nim ident sensitivity key matching mode (only the first char is case sensitive).
 
-  TOML key supports Unicode chars but the comparison mentioned above only applies to ASCII chars.
+  TOML key supports Unicode chars but the matching mentioned above only applies to ASCII chars.
 
 ## Keyed mode
 When decoding, only objects, tuples or `TomlValueRef` are allowed at top level.
