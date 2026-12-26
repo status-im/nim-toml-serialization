@@ -5,6 +5,8 @@
 #   * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
+## Core TOML value and option types shared by the reader, writer, and value API.
+
 {.push raises: [], gcsafe.}
 
 import
@@ -18,8 +20,11 @@ export
 
 const
   defaultStringCapacity* = 256
+    ## Initial capacity, in characters, of temporary key and string buffers.
   tomlSubsecondPrecision* {.intdefine.} = 6
+    ## Number of fractional-second digits parsed; set with `-d:tomlSubsecondPrecision=N`.
   tomlOrderedTable* {.booldefine.} = false
+    ## Use `OrderedTable` instead of `Table` for `TomlTable`; set with `-d:tomlOrderedTable=true`.
 
 template TableForToml(A, B: type): type =
   when tomlOrderedTable:
@@ -29,116 +34,149 @@ template TableForToml(A, B: type): type =
 
 type
   TomlError* = object of SerializationError
+    ## Invalid TOML syntax or a value that cannot be converted to the requested Nim type.
 
-  Sign* {.pure.} = enum None, Pos, Neg
+  Sign* {.pure.} = enum
+    ## Sign parsed before a numeric TOML value.
+    None ## No sign prefix.
+    Pos  ## Leading `+`.
+    Neg  ## Leading `-`.
 
   NumberBase* = enum
-    base10, base16, base8, base2
+    ## Base of an integer literal.
+    base10 ## Decimal (no prefix or `0d`).
+    base16 ## Hexadecimal (`0x`).
+    base8  ## Octal (`0o`).
+    base2  ## Binary (`0b`).
 
   StringType* {.pure.} = enum
-    Basic   # Enclosed within double quotation marks
-    Literal # Enclosed within single quotation marks
+    ## Quoting style of a TOML string.
+    Basic   ## Double-quoted (`"..."`).
+    Literal ## Single-quoted (`'...'`).
 
   TomlVoid* = object
+    ## Target that parses and discards a TOML value.
 
   TomlCase* = enum
-    TomlCaseSensitive
-    TomlCaseInsensitive
-    TomlCaseNim
+    ## Key matching mode for object fields and table names.
+    TomlCaseSensitive   ## Exact byte match.
+    TomlCaseInsensitive ## Ignore ASCII case.
+    TomlCaseNim         ## Nim identifier rules: first character case-sensitive, underscores ignored.
 
   TomlFlag* = enum
-    TomlInlineTableNewline
-    TomlInlineTableTrailingComma
-    TomlHexEscape     # allow \xHH escape sequence
-    TomlHourMinute    # allow HH:MM format
-    TomlUnknownFields # allow unknown fields
-    TomlStrictComma   # array/inline table elements must be separated by a comma
+    ## Optional TOML syntax or decoding behavior.
+    TomlInlineTableNewline       ## Allow newlines in inline tables; the writer breaks them across lines.
+    TomlInlineTableTrailingComma ## Allow a trailing comma in inline tables.
+    TomlHexEscape                ## Allow `\xHH` escapes in strings.
+    TomlHourMinute               ## Allow `HH:MM` times without seconds; the writer omits zero seconds.
+    TomlUnknownFields            ## Skip keys with no matching field instead of raising.
+    TomlStrictComma              ## Require commas between array and inline-table elements; without it, whitespace also separates elements.
 
   TomlFlags* = set[TomlFlag]
+    ## Set of `TomlFlag` values.
 
   TomlKind* {.pure.} = enum
-    Int
-    Float
-    Bool
-    DateTime
-    String
-    Array
-    Tables # Array of Tables
-    Table
-    InlineTable
+    ## Kind of a TOML value; selects the active field of `TomlValue`.
+    Int         ## Signed integer (`intVal`).
+    Float       ## Floating-point number (`floatVal`).
+    Bool        ## Boolean (`boolVal`).
+    DateTime    ## Date, time, or date-time (`dateTime`).
+    String      ## String (`stringVal`).
+    Array       ## Array (`arrayVal`).
+    Tables      ## Array of tables (`tablesVal`).
+    Table       ## Table (`tableVal`).
+    InlineTable ## Inline table (`tableVal`).
 
   TomlTokKind* {.pure.} = enum
-    NumberOrDate
-    Bool
-    String
-    Array
-    Table
+    ## Coarse category of the next TOML token.
+    NumberOrDate ## Number or date/time.
+    Bool         ## Boolean.
+    String       ## String.
+    Array        ## Array.
+    Table        ## Inline table.
 
   TomlDate* = object
-    year*: int
-    month*: int
-    day*: int
+    ## Calendar date in a TOML date-time.
+    year*: int  ## Four-digit year.
+    month*: int ## Month, 1 to 12.
+    day*: int   ## Day of month, 1 to 31.
 
   TomlTime* = object
-    hour*: int
-    minute*: int
-    second*: int
-    subsecond*: int
+    ## Time of day in a TOML date-time.
+    hour*: int      ## Hour, 0 to 23.
+    minute*: int    ## Minute, 0 to 59.
+    second*: int    ## Second, 0 to 60.
+    subsecond*: int ## Fractional seconds from up to `tomlSubsecondPrecision` digits.
 
   TomlTimeZone* = object
-    positiveShift*: bool
-    hourShift*: int
-    minuteShift*: int
+    ## UTC offset in a TOML date-time.
+    positiveShift*: bool ## True for `+` and `Z`, false for `-`.
+    hourShift*: int      ## Offset hours.
+    minuteShift*: int    ## Offset minutes.
 
-  # it can be:
-  # - time
-  # - date
-  # - date time
-  # - date time zone
   TomlDateTime* = object
-    date*: Option[TomlDate]
-    time*: Option[TomlTime]
-    zone*: Option[TomlTimeZone]
+    ## TOML date-time; each component is present only if written in the input.
+    date*: Option[TomlDate]     ## Date part, if present.
+    time*: Option[TomlTime]     ## Time part, if present.
+    zone*: Option[TomlTimeZone] ## UTC offset, if present.
 
   TomlTable* = TableForToml(string, TomlValueRef)
+    ## Table keyed by string; `OrderedTable` when `tomlOrderedTable` is true.
   TomlTableRef* = ref TomlTable
+    ## Reference to a `TomlTable`.
 
   TomlValueRef* = ref TomlValue
+    ## Dynamically typed TOML value. Use it to decode arbitrary TOML, to type a
+    ## field that can hold any value, or as the target when writing values
+    ## without a fixed Nim type. `kind` selects the active value field.
   TomlValue* = object
+    ## Dynamically typed TOML value; `kind` selects which field is active.
     case kind*: TomlKind
     of TomlKind.Int:
-      intVal*: int64
+      intVal*: int64 ## Integer value when `kind` is `TomlKind.Int`.
     of TomlKind.Float:
-      floatVal*: float64
+      floatVal*: float64 ## Floating-point value when `kind` is `TomlKind.Float`.
     of TomlKind.Bool:
-      boolVal*: bool
+      boolVal*: bool ## Boolean value when `kind` is `TomlKind.Bool`.
     of TomlKind.DateTime:
-      dateTime*: TomlDateTime
+      dateTime*: TomlDateTime ## Date-time when `kind` is `TomlKind.DateTime`.
     of TomlKind.String:
-      stringVal*: string
+      stringVal*: string ## String value when `kind` is `TomlKind.String`.
     # Array: immutable
     of TomlKind.Array:
-      arrayVal*: seq[TomlValueRef]
+      arrayVal*: seq[TomlValueRef] ## Elements when `kind` is `TomlKind.Array`.
     # Array of Tables: mutable
     of TomlKind.Tables:
-      tablesVal*: seq[TomlTableRef]
+      tablesVal*: seq[TomlTableRef] ## Tables when `kind` is `TomlKind.Tables`.
     # Table: mutable
     # Inline Table: immutable
     of TomlKind.Table, TomlKind.InlineTable:
-      tableVal*: TomlTableRef
+      tableVal*: TomlTableRef ## Table when `kind` is `TomlKind.Table` or `TomlKind.InlineTable`.
 
-template isOptional*(_: type Toml, T: distinct type): bool = false
-template isOptional*[X](_: type Toml, T: distinct type Option[X]): bool = true
+template isOptional*(_: type Toml, T: distinct type): bool =
+  ## Whether `T` is treated as an optional field type; false for non-`Option` types.
+  false
+template isOptional*[X](_: type Toml, T: distinct type Option[X]): bool =
+  ## Whether `T` is an optional field type; true for `Option[X]`.
+  true
 
-template baseType*[X](_: type Toml, T: distinct type Option[X]): type = X
+template baseType*[X](_: type Toml, T: distinct type Option[X]): type =
+  ## The underlying type `X` of `Option[X]`.
+  X
 
 template shouldWriteField*[T](_: type Toml, field: Option[T]): bool =
+  ## Whether an optional field should be written; true when it is `some`.
   field.isSome
 
-func isFieldExpected*(_: type Toml, T: distinct type): bool {.compileTime.} = true
-func isFieldExpected*[X](_: type Toml, T: distinct type Option[X]): bool {.compileTime.} = false
+func isFieldExpected*(_: type Toml, T: distinct type): bool {.compileTime.} =
+  ## Whether a field of type `T` counts toward `totalExpectedFields`; true for non-`Option` types.
+  true
+func isFieldExpected*[X](_: type Toml, T: distinct type Option[X]): bool {.compileTime.} =
+  ## Optional fields do not count toward `totalExpectedFields`.
+  false
 
 func totalExpectedFields*(T: type): int {.compileTime.} =
+  ## Number of non-optional fields serialized for `T`.
   mixin isFieldExpected,
         enumAllSerializedFields
 
@@ -147,6 +185,7 @@ func totalExpectedFields*(T: type): int {.compileTime.} =
       inc result
 
 template isArrayLike*(T: type): bool =
+  ## Whether `T`, or `Option[T]`, is a `seq` or `array`.
   mixin isOptional, baseType
 
   when T is seq|array:
@@ -159,6 +198,7 @@ template isArrayLike*(T: type): bool =
 when tomlOrderedTable:
   template withValue*(x: TomlTable, key: string,
                       value, body1, body2: untyped) =
+    ## Looks up `key` in `x`; runs `body1` with `value` bound to the entry, or `body2` if missing.
     var valx = x.getOrDefault(key, nil)
     if valx.isNil:
       body2
@@ -169,6 +209,7 @@ when tomlOrderedTable:
 func `==`*(a, b: TomlValueRef): bool
 
 func `==`*(a, b: TomlTableRef): bool =
+  ## Returns true when both tables have the same keys and equal values.
   result = true
   if a.len != b.len:
     return false
@@ -176,6 +217,8 @@ func `==`*(a, b: TomlTableRef): bool =
   result = a[] == b[]
 
 func `==`*(a, b: TomlValueRef): bool =
+  ## Compares two TOML values structurally. Floats are equal within `1e-7`;
+  ## non-finite floats compare by classification.
   const
     tableKind = {TomlKind.Table, TomlKind.InlineTable}
 
@@ -216,16 +259,20 @@ func `==`*(a, b: TomlValueRef): bool =
 
 method formatMsg*(err: ref TomlError, filename: string): string
                  {.gcsafe, raises: [].} =
+  ## Formats `err` with the `filename` prefix.
   filename & err.msg
 
 proc `$`*(p: TomlDateTime): string =
+  ## Formats the present date, time, and zone components in TOML syntax.
   if p.date.isSome: result.add $p.date.get()
   if p.time.isSome: result.add $p.time.get()
   if p.zone.isSome: result.add $p.zone.get()
 
 proc toUgly*(result: var string, p: TomlValueRef)
+  ## Appends a compact debug representation of `p` to `result`.
 
 proc toUgly*(result: var string, p: TomlTableRef) =
+  ## Appends a compact debug representation of `p` to `result`.
   var comma = false
   result.add "{"
   for key, val in p:
@@ -267,6 +314,7 @@ proc toUgly(result: var string, p: TomlValueRef) =
     result.add "]]"
 
 proc `$`*(p: TomlValueRef): string =
+  ## Returns a compact debug representation of `p`.
   toUgly(result, p)
 
 template toVMString*(x: openArray[byte]): string {.deprecated.} =

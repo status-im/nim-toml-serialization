@@ -54,7 +54,7 @@ family and provides several operation modes:
   - Since v0.3.0:
     - `tokKind` parser for dynamic runtime parser selection.
     - Flavors for defining multiple TOML serialization styles per Nim type.
-    - TOML v1.1.0 features enabled by default
+    - TOML v1.1.0 syntax extensions enabled by default
 
 > **Note**<br>
 On Windows, you might need to increase the stack size as nim-toml-serialization uses the stack to pass the object around.
@@ -62,11 +62,11 @@ Example: add `--passL:"-Wl,--stack,8388608"` to your command line when running t
 But you only need to do this if the object you serializing can produce deep recursion.
 
 ## Spec compliance
-nim-toml-serialization implements [v1.1.0](https://github.com/toml-lang/toml/releases/tag/1.1.0)
-TOML spec and pass these test suites:
-
-  - [iarna toml test suite](https://github.com/iarna/toml-spec-tests)
-  - [burntsushi toml test suite](https://github.com/BurntSushi/toml-test)
+nim-toml-serialization targets [TOML v1.1.0](https://github.com/toml-lang/toml/releases/tag/1.1.0).
+The bundled fixtures from the [iarna toml test suite](https://github.com/iarna/toml-spec-tests) and
+[burntsushi toml test suite](https://github.com/BurntSushi/toml-test) are run in the normal tests,
+and `spec_test/run_test.sh` runs `toml-test` v2.2.0 for v1.0.0 and v1.1.0 with known failing cases skipped.
+Full conformance with the final v1.0.0 and v1.1.0 specs is not complete yet.
 
 ## TOML v1.0.0 features
 - Use Toml_v100 flavor if you want don't want TOML v1.1.0 activated.
@@ -88,13 +88,13 @@ TOML spec and pass these test suites:
   Enabled by default in TOML v1.1.0
 
 ## Nonstandard features
-- TOML key comparison according to the spec is case sensitive and this is the default mode
+- TOML key matching according to the spec is case sensitive and this is the default mode
   for both encoder/decoder. But nim-toml-serialization also supports:
 
-  - Case insensitive key comparison.
-  - Nim ident sensitivity key comparison mode (only the first char is case sensitive).
+  - Case insensitive key matching.
+  - Nim ident sensitivity key matching mode (only the first char is case sensitive).
 
-  TOML key supports Unicode chars but the comparison mentioned above only applies to ASCII chars.
+  TOML key supports Unicode chars but the matching mentioned above only applies to ASCII chars.
 
 ## Keyed mode
 When decoding, only objects, tuples or `TomlValueRef` are allowed at top level.
