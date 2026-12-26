@@ -34,6 +34,6 @@ createTomlFlavor MyToml,
 
 - `automaticObjectSerialization` generates object/tuple hooks automatically. With it off, call `T.useDefaultSerializationIn MyToml` for each object you want serialized, or write [readValue]/[writeValue] yourself.
 - `automaticPrimitivesSerialization` does the same for primitive types. Turn it off and opt individual types back in with [setAutoSerialization] (or the read/write-only variants, [setAutoSerializationRead] and [setAutoSerializationWrite]) when you want to override most primitives but keep a few.
-- `runtimeFlags` and `version` set the flavor's default flags and TOML version ([TomlVersion]); a v1.1.0 flavor always includes [Toml_v110_Flags].
+- `runtimeFlags` and `version` set the flavor's default flags and TOML version ([TomlVersion]); a flavor with version at or above `TomlVersion_v110` always includes [Toml_v110_Flags].
 
 `useDefaultSerializationIn` wires the standard object hooks into the flavor; the example uses it for `Banana`. All the usual entry points ([decode], [encode], [loadFile], [saveFile], and keyed mode) work on any flavor.

@@ -27,9 +27,9 @@ type
 
 const
   TomlVersion_v100* = (1,0,0)
-    ## TOML v1.0.0.
+    ## Version tuple for a TOML v1.0.0 flavor configuration.
   TomlVersion_v110* = (1,1,0)
-    ## TOML v1.1.0.
+    ## Version tuple for a TOML v1.1.0 flavor configuration.
   Toml_v110_Flags* = {
     TomlInlineTableNewline,
     TomlInlineTableTrailingComma,
@@ -55,7 +55,7 @@ template flavorAutoSerializationWrite*(_: type Toml, _: distinct type): bool =
   ## Whether `Toml` automatically writes a primitive type.
   true
 template flavorTomlVersion*(_: type Toml): TomlVersion =
-  ## TOML spec version implemented by `Toml`.
+  ## TOML spec version configured for `Toml`.
   TomlVersion_v110
 
 template createTomlFlavor*(FlavorName: untyped,

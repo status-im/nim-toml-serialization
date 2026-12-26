@@ -4,7 +4,7 @@
 
 toml_serialization reads and writes [TOML](https://toml.io) for Nim programs. Write your Nim types, and the library parses TOML text directly into them: keys map to object fields and values convert to their declared types. toml_serialization is a member of the [nim-serialization](https://github.com/status-im/nim-serialization) family.
 
-The default [Toml] format implements TOML v1.1.0 and passes the [iarna](https://github.com/iarna/toml-spec-tests) and [burntsushi](https://github.com/BurntSushi/toml-test) spec test suites. A strict [Toml_v100] flavor is available for TOML v1.0.0.
+The default [Toml] format enables the TOML v1.1.0 syntax extensions by default, and a stricter [Toml_v100] flavor turns them off. Full conformance with the final TOML v1.0.0 and v1.1.0 specs is still in progress: the `toml-test` runner includes known failing cases in its skip list.
 
 ## Install
 

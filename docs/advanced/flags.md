@@ -2,7 +2,7 @@
 
 .. importdoc:: ../api/toml_serialization.nim, ../api/toml_serialization/desc.nim, ../api/toml_serialization/types.nim, ../api/toml_serialization/format.nim
 
-The default [Toml] flavor implements TOML v1.1.0. The [Toml_v100] flavor implements strict TOML v1.0.0. Several v1.1.0 relaxations are available as opt-in flags on [Toml_v100], and are enabled by default on [Toml].
+The default [Toml] flavor enables the TOML v1.1.0 syntax extensions. The [Toml_v100] flavor disables them. Several v1.1.0 relaxations are available as opt-in flags on [Toml_v100], and are enabled by default on [Toml].
 
 .. include:: ../../examples/flags.nim
   :code:

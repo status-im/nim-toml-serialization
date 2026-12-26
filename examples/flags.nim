@@ -13,12 +13,12 @@ server = {
 }
 """
 
-# The default Toml flavor implements TOML v1.1.0, where newlines
-# inside inline tables are allowed
+# The default Toml flavor enables the TOML v1.1.0 syntax extensions,
+# where newlines inside inline tables are allowed
 let server = Toml.decode(rawToml, Server, "server")
 echo server.name
 
-# Toml_v100 implements strict TOML v1.0.0; opt in to the extension
+# Toml_v100 disables the v1.1.0 extensions; opt in to one explicitly
 let strict = Toml_v100.decode(rawToml, Server, "server", flags = {TomlInlineTableNewline})
 echo strict.port
 
