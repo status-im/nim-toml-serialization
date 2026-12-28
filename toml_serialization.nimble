@@ -52,16 +52,6 @@ task bookIndex, "Generate the book index":
 
 task book, "Generate the book":
   exec nimc & " book docs"
-  # Nim book leaves generated API sidebar targets relative to the book root.
-  proc fixApiLinks(dir: string) =
-    for path in listFiles(dir):
-      if path.endsWith(".html"):
-        let apiPath = relativePath("htmldocs/api", parentDir(path)).replace('\\', '/')
-        writeFile(path, readFile(path).replace("href=\"api/", "href=\"" & apiPath & "/"))
-    for child in listDirs(dir):
-      if child != "htmldocs" / "api":
-        fixApiLinks(child)
-  fixApiLinks("htmldocs")
   cpFile("htmldocs/intro.html", "htmldocs/index.html")
   cpFile("LICENSE-APACHEv2", "htmldocs/LICENSE-APACHEv2")
   cpFile("LICENSE-MIT", "htmldocs/LICENSE-MIT")

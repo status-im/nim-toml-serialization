@@ -14,7 +14,7 @@ nimble docs
 
 Open `htmldocs/index.html`. The `docs` task removes `htmldocs`, generates API documentation, builds the book's cross-reference index, then renders the book. Its component tasks are `apidocs`, `bookIndex`, and `book`.
 
-Nim warns that the API links in `SUMMARY.md` have no source under `docs/api`. Those links target generated files under `htmldocs/api`; check the rendered targets rather than adding duplicate sources.
+The API reference page is `docs/api.md`. It links the generated module pages under `htmldocs/api` as `api/<module>.html`. Keep API links on that page rather than in `docs/SUMMARY.md`, so navigation only uses page links that `nim book` rebases for nested pages.
 
 The library supports Nim 2.2.14 and newer; building this book also requires a compiler with the `nim book` command. The docs workflow publishes `htmldocs` through the shared Nimbus documentation workflow on pushes to `master`. The test CI verifies the runnable examples.
 

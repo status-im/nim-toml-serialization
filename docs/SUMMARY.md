@@ -26,10 +26,4 @@
 - Contributing
   - [Updating the Docs](./contributing/updating_the_docs.md)
 
-- API Reference
-  - [TOML Serialization](api/toml_serialization.html)
-  - [Types](api/toml_serialization/types.html)
-  - [Reader](api/toml_serialization/reader.html)
-  - [Writer](api/toml_serialization/writer.html)
-  - [Value Operations](api/toml_serialization/value_ops.html)
-  - [API Index](api/theindex.html)
+- [API Reference](./api.md)
