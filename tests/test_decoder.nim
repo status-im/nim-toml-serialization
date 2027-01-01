@@ -649,6 +649,34 @@ suite "toml v1.0.0 spec":
     var x = Toml.decode("key = \"hello\"", KV)
     check x.key == "hello"
 
+  test "control chars not allowed in strings":
+    # Raw control bytes forbidden by TOML 1.0 (tab excepted).
+    for c in {'\x00'..'\x08', '\x0A'..'\x1F', '\x7F'}:
+      expect TomlError:
+        discard Toml.decode("key = \"" & c & "\"", KV)
+      expect TomlError:
+        discard Toml.decode("key = '" & c & "'", KV)
+
+    # Multi-line strings allow tab and LF (CR only as part of CRLF); every
+    # other raw control byte is rejected, including 0x08 which the old gate
+    # missed. A bare CR is rejected; CRLF is covered by the positive checks.
+    for c in {'\x00'..'\x08', '\x0B'..'\x1F', '\x7F'}:
+      expect TomlError:
+        discard Toml.decode("key = \"\"\"" & c & "\"\"\"", KV)
+      expect TomlError:
+        discard Toml.decode("key = '''" & c & "'''", KV)
+
+  test "tab and escapes allowed in strings":
+    check:
+      Toml.decode("key = \"\t\"", KV).key == "\t"
+      Toml.decode("key = '\t'", KV).key == "\t"
+      Toml.decode("key = \"\"\"\t\"\"\"", KV).key == "\t"
+      Toml.decode("key = '''\t'''", KV).key == "\t"
+      Toml.decode("key = \"\\u0007\\t\"", KV).key == "\x07\t"
+      Toml.decode("key = \"\"\"\\u0007\\t\"\"\"", KV).key == "\x07\t"
+      Toml.decode("key = \"\"\"a\nb\"\"\"", KV).key == "a\nb"
+      Toml.decode("key = \"\"\"a\r\nb\"\"\"", KV).key == "a\r\nb"
+
   test "various styles of writing keys":
     var x = Toml.decode("fruit. color = \"yellow\"    # same as fruit.color", TomlValueRef)
     check x["fruit"]["color", string] == "yellow"
