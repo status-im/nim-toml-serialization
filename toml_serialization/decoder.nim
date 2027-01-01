@@ -5,6 +5,8 @@
 #   * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
+## Decode and load entry points for TOML formats, including keyed mode.
+
 {.push raises: [], gcsafe.}
 
 import
@@ -16,9 +18,12 @@ import
 type
   # only objects | tuple | TomlValueRef allowed at top level
   TomlSpecial* = TomlDateTime or TomlDate or TomlTime
+    ## TOML date/time types; they require a key or a record at the top level.
   TomlNotTopLevel* = SomeInteger or
     seq or SomeFloat or string or
     array or enum or bool or TomlSpecial
+    ## Types that `decode`, `loadFile`, and `encode` reject at the top level;
+    ## put them in an object or use keyed mode.
 
 template tomlFatalImpl(fn,  R: untyped) =
   const typeName = typetraits.name(type R)
@@ -80,6 +85,8 @@ template tomlLoadImpl(Format: type SerializationFormat,
     close stream
 
 template setDecoder*(_: type Toml, Format: distinct type SerializationFormat) =
+  ## Generates top-level `decode` and `loadFile` overloads for `Format`,
+  ## including keyed-mode variants.
   template decode*(_: type Format,
                   input: string,
                   RecordType: type TomlNotTopLevel,

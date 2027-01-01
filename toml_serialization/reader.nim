@@ -5,6 +5,9 @@
 #   * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
+## Streaming TOML reader, type-directed decoding hooks, and parse helpers for
+## custom `readValue` implementations.
+
 {.push raises: [], gcsafe.}
 
 import
@@ -24,15 +27,18 @@ export
 
 type
   TomlReader*[Flavor = Toml] = object
+    ## Reads TOML tokens from a stream and decodes them into Nim values.
     lex*: TomlLexer
     state: CodecState
     tomlCase: TomlCase
 
   GenericTomlReaderError* = object of TomlReaderError
-    deserializedField*: string
-    innerException*: ref CatchableError
+    ## Reader error carrying the field being decoded and the underlying exception.
+    deserializedField*: string ## Name of the field whose decoding failed.
+    innerException*: ref CatchableError ## Original error raised while decoding.
 
 proc assignLineNumber*(ex: ref TomlReaderError, r: TomlReader) =
+  ## Copies the current source line and column from `r` into `ex`.
   ex.line = r.lex.line
   ex.col = r.lex.col
 
@@ -41,6 +47,8 @@ proc handleReadException*(r: TomlReader,
                           fieldName: string,
                           field: auto,
                           err: ref CatchableError) {.raises: [TomlError].} =
+  ## Wraps `err` as a `GenericTomlReaderError` carrying `fieldName` and the
+  ## current source location.
   var ex = new GenericTomlReaderError
   ex.assignLineNumber(r)
   ex.deserializedField = fieldName
@@ -48,12 +56,15 @@ proc handleReadException*(r: TomlReader,
   raise ex
 
 template raiseUnexpectedValue*(r: TomlReader, msg: string) =
+  ## Raises a `TomlError` reporting `msg` at the reader's current position.
   raiseUnexpectedValue(r.lex, msg)
 
 proc init*(T: type TomlReader,
            stream: InputStream,
            tomlCase: TomlCase,
            flags: TomlFlags = {}): T =
+  ## Creates a reader for `stream` that matches keys with `tomlCase` and adds
+  ## `flags` to the flavor's default flags.
   mixin flavorRuntimeFlags
 
   type
@@ -69,9 +80,13 @@ proc init*(T: type TomlReader,
 proc init*(T: type TomlReader,
            stream: InputStream,
            flags: TomlFlags = {}): T =
+  ## Creates a reader for `stream` with case-sensitive key matching and the
+  ## given `flags`.
   T.init(stream, TomlCaseSensitive, flags)
 
 proc moveToKey*(r: var TomlReader, key: string, tomlCase: TomlCase) {.raises: [IOError, TomlError].} =
+  ## Moves the reader to the value at dotted `key`, matching key segments with
+  ## `tomlCase`.
   if key.len > 0:
     r.state = r.lex.parseToml(key, tomlCase)
 
@@ -134,6 +149,9 @@ func strictNormalize(s: string): string =  # Match enum value exactly
 proc parseEnum*(
     r: var TomlReader, T: type enum, allowNumericRepr: static[bool] = false,
     stringNormalizer: static[proc(s: string): string] = strictNormalize): T {.raises: [IOError, TomlError].} =
+  ## Parses an enum value from a quoted string. With `allowNumericRepr`, numeric
+  ## enums also accept integers; `stringNormalizer` transforms quoted names
+  ## before lookup.
   var next = nonws(r.lex, skipLf)
   case next
   of '\"', '\'':
@@ -156,6 +174,8 @@ proc parseEnum*(
     raiseIllegalChar(r.lex, next)
 
 proc parseValue*(r: var TomlReader): TomlValueRef {.raises: [IOError, TomlError].} =
+  ## Parses one TOML value into a dynamic `TomlValueRef`; at top level it parses
+  ## a whole TOML document.
   try:
     if r.state == TopLevel:
       result = parseToml(r.lex)
@@ -230,6 +250,7 @@ proc skipTableBody(r: var TomlReader) {.raises: [IOError, TomlError].} =
 
 proc readValue*[T](r: var TomlReader, value: var T, numRead: int)
                   {.raises: [SerializationError, IOError].} =
+  ## Reads the next array element into `value[numRead]`, growing a `seq` as needed.
   mixin readValue
 
   when T is seq:
@@ -383,6 +404,7 @@ proc decodeInlineTable[T](r: var TomlReader, value: var T) {.raises: [IOError, S
         raiseUnexpectedField(r.lex, fieldName, typeName)
 
 template readRecordValue*[T](r: var TomlReader, value: var T) =
+  ## Decodes a table into `value`, using inline-table syntax when a value is expected.
   if r.state == ExpectValue:
     r.decodeInlineTable(value)
   else:
@@ -406,6 +428,7 @@ template readValueObjectOrTuple(Flavor, r, value) =
   readRecordValue(r, value)
 
 proc skipValue*(r: var TomlReader) {.raises: [IOError, TomlError].} =
+  ## Parses and discards the next TOML value.
   var val: TomlVoid
   parseValue(r.lex, val)
 
@@ -427,6 +450,8 @@ template checkAutoSerialization(Flavor: type, TypeClass: distinct type, value: t
 
 proc readValue*[T](r: var TomlReader, value: var T)
                   {.raises: [SerializationError, IOError].} =
+  ## Reads one TOML value into `value`, dispatching on its Nim type. Override
+  ## this hook for custom types; use `decode` to decode whole documents.
   mixin readValue
 
   type
@@ -512,9 +537,11 @@ proc readValue*[T](r: var TomlReader, value: var T)
 
 proc readTableArray*(r: var TomlReader, T: type, key: string, tomlCase: TomlCase): T
                         {.raises: [SerializationError, IOError].} =
+  ## Reads the array of tables named by dotted `key` into `T`, matching key
+  ## segments with `tomlCase`. Raises `TomlError` when the key is missing or
+  ## is not written with `[[...]]`.
   mixin readValue
 
-  ## move cursor to key position
   var
     next: char
     names: seq[string]
@@ -567,26 +594,35 @@ proc readTableArray*(r: var TomlReader, T: type, key: string, tomlCase: TomlCase
 # these are helpers functions
 
 proc parseNumber*(r: var TomlReader, value: var string): (Sign, NumberBase) {.raises: [IOError, TomlError].} =
+  ## Parses a TOML integer token, stores its digits in `value`, and returns its
+  ## sign and base.
   expectChars(signedDigits)
   scanInt(r.lex, value)
 
 proc parseInt*(r: var TomlReader, T: type SomeInteger): T {.raises: [IOError, TomlError].} =
+  ## Parses a TOML integer into `T`. Raises `TomlError` on overflow or when a
+  ## negative value is read into an unsigned type.
   expectChars(signedDigits)
   r.scanInt(result)
 
 proc parseDateTime*(r: var TomlReader): TomlDateTime {.raises: [IOError, TomlError].} =
+  ## Parses a TOML date-time, date, or time token into `TomlDateTime`.
   expectChars(strutils.Digits, errInvalidDateTime)
   scanDateTime(r.lex, result)
 
 proc parseTime*(r: var TomlReader): TomlTime {.raises: [IOError, TomlError].} =
+  ## Parses a TOML local time token into `TomlTime`.
   expectChars(strutils.Digits, errInvalidDateTime)
   scanTime(r.lex, result)
 
 proc parseDate*(r: var TomlReader): TomlDate {.raises: [IOError, TomlError].} =
+  ## Parses a TOML local date token into `TomlDate`.
   expectChars(strutils.Digits, errInvalidDateTime)
   scanDate(r.lex, result)
 
 proc parseString*(r: var TomlReader, value: var string): (bool, bool) {.raises: [IOError, TomlError].} =
+  ## Parses a quoted TOML string into `value` and returns
+  ## `(isMultiline, isLiteral)`.
   var next = nonws(r.lex, skipLf)
   if next == '\"':
     eatChar
@@ -600,24 +636,30 @@ proc parseString*(r: var TomlReader, value: var string): (bool, bool) {.raises: 
     raiseIllegalChar(r.lex, next)
 
 proc parseAsString*(r: var TomlReader): string {.raises: [IOError, TomlError].} =
+  ## Parses any TOML value and returns its raw text, including mixed arrays and
+  ## inline tables.
   parseValue(r.lex, result)
 
 proc parseFloat*(r: var TomlReader, value: var string): Sign {.raises: [IOError, TomlError].} =
+  ## Parses a TOML float token, stores its text in `value`, and returns its sign.
   expectChars(signedDigits)
   scanFloat(r.lex, value)
 
 proc parseBool*(r: var TomlReader): bool {.raises: [IOError, TomlError].} =
+  ## Parses a TOML boolean.
   scanBool(r.lex)
 
 template configureTomlDeserialization*(
     T: type[enum], allowNumericRepr: static[bool] = false,
     stringNormalizer: static[proc(s: string): string] = strictNormalize) =
+  ## Generates a `readValue` hook for enum `T` backed by `parseEnum`.
   proc readValue*(r: var TomlReader, value: var T) {.
       raises: [IOError, SerializationError].} =
     static: doAssert not allowNumericRepr or enumStyle(T) == EnumStyle.Numeric
     value = r.parseEnum(T, allowNumericRepr, stringNormalizer)
 
 proc tokKind*(r: var TomlReader): TomlTokKind {.raises: [IOError, TomlError].} =
+  ## Returns the category of the next TOML token.
   let next = r.lex.nonws(skipNoLf)
   case next
   of strutils.Digits, '+', '-', 'i', 'n':

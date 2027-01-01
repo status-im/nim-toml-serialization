@@ -5,6 +5,8 @@
 #   * Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
 # at your option. This file may not be copied, modified, or distributed except according to those terms.
 
+## JSON-like access, mutation, and copying helpers for `TomlValueRef` trees.
+
 {.push raises: [], gcsafe.}
 
 import
@@ -84,6 +86,7 @@ proc `[]`*(node: TomlValueRef, name: string): TomlValueRef {.inline.} =
   node.tableVal.getOrDefault(name)
 
 proc `[]`*(node: TomlValueRef, name: string, T: type): T {.inline, raises: [KeyError].} =
+  ## Gets field `name` from a table and converts it to `T`.
   node[name].innerValue(T)
 
 proc `[]`*(node: TomlValueRef, index: int): TomlValueRef {.inline.} =
@@ -95,6 +98,7 @@ proc `[]`*(node: TomlValueRef, index: int): TomlValueRef {.inline.} =
   node.arrayVal[index]
 
 proc `[]`*(node: TomlValueRef, index: int, T: type): T {.inline.} =
+  ## Gets the array element at `index` and converts it to `T`.
   node[index].innerValue(T)
 
 proc hasKey*(node: TomlValueRef, key: string): bool =
@@ -151,8 +155,10 @@ proc delete*(obj: TomlValueRef, key: string) =
   obj.tableVal.del(key)
 
 proc copy*(p: TomlValueRef): TomlValueRef
+  ## Performs a deep copy of `p`.
 
 proc copy*(p: TomlTableRef): TomlTableRef =
+  ## Performs a deep copy of table `p` and all values it contains.
   result = TomlTableRef.new
   for key, val in pairs(p):
     result[key] = copy(val)

@@ -20,4 +20,5 @@ jobs:
         nimble list --installed --version
         nimble test_asan
         nimble test
+        nimble examples
         spec_test/run_test.sh
