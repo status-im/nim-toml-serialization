@@ -50,10 +50,19 @@ type
   TopObject = object
     sub: SubObject
 
+  StringObject = object
+    text: string
+
 template runTest(x: untyped, flags: TomlFlags = {}) =
   type T = type x
-  var toml = Toml_v100.encode(x, flags)
-  var z =  Toml_v100.decode(toml, T, flags)
+  let toml = Toml_v100.encode(x, flags)
+  let z =  Toml_v100.decode(toml, T, flags)
+  check x == z
+
+template runTest110(x: untyped, flags: TomlFlags = {}) =
+  type T = type x
+  let toml = Toml.encode(x, flags)
+  let z =  Toml.decode(toml, T, flags)
   check x == z
 
 template testToHex(x: BiggestInt, len: Positive, expectedOutput: string) =
@@ -124,11 +133,7 @@ proc main() =
       runTest(w, flags = {TomlHourMinute})
 
     test "TomlHexEscape":
-      type
-        StringObject = object
-          text: string
-
-      var x = StringObject(text: "\x01\x02")
+      let x = StringObject(text: "\x01\x02")
       runTest(x)
       runTest(x, flags = {TomlHexEscape})
 
@@ -148,6 +153,10 @@ proc main() =
       testWriteInt(10, 1, "0")
       testWriteInt(11, 2, "11")
       testWriteInt(11, 3, "011")
+
+    test "hex higher than 127":
+      let x = StringObject(text: "S\\xf8rmirb\\xe6ren\\x80\\xBF\\xC0\\xFF")
+      runTest110(x)
 
 proc testTableArray() =
   suite "table array encoder":

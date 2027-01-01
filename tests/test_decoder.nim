@@ -706,3 +706,7 @@ suite "toml v1.0.0 spec":
     var x = Toml.decode("d = 1979-05-27 # Comment", TomlDateTime, "d")
     check:
       x.date == some(TomlDate(year: 1979, month: 5, day: 27))
+
+  test "hex higher than 127":
+    let x = "text = \"S\\xf8rmirb\\xe6ren\\x80\\xBF\\xC0\\xFF\"\n"
+    check Toml.decode(x, string, "text") == "Sørmirbæren¿Àÿ"

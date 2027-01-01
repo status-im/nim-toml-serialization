@@ -94,7 +94,6 @@ echo "Running TOML v1.1.0 decoder test"
   -skip="valid/spec-1.1.0/common-34" \
   -skip="valid/spec-example-1" \
   -skip="valid/spec-example-1-compact" \
-  -skip="valid/string/hex-escape" \
   -skip="valid/table/array-implicit-and-explicit-after" \
   -skip="invalid/table/append-with-dotted-keys-01" \
   -skip="invalid/table/append-with-dotted-keys-02" \
