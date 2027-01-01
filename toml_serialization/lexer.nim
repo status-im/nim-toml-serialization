@@ -431,7 +431,17 @@ proc scanHexEscape[T](lex: var TomlLexer, res: var T) {.raises: [IOError, TomlEr
     raiseInvalidHex(lex, "'\\x' must have 2 character value")
 
   when T is string:
-    res.add char(code)
+    if code >= 0x80 and code <= 0xBF:
+      # UTF-8 encoding of 0x80-0xBF
+      res.add char(0xC2)
+      res.add char(code)
+    elif code >= 0xC0 and code <= 0xFF:
+      # UTF-8 encoding of 0xC0-0xFF
+      res.add char(0xC3)
+      res.add char(code - 0x40)
+    else:
+      # code <= 0x7F
+      res.add char(code)
 
 proc scanEscapeChar[T](lex: var TomlLexer, esc: char, res: var T) {.raises: [IOError, TomlError].} =
   when T isnot (string or TomlVoid):
